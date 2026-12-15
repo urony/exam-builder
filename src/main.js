@@ -7,7 +7,7 @@ import { store, localStore, setBackend } from './store.js';
 import { cloudConfigured } from './firebase-config.js';
 import * as idb from './db.js';
 import { createIdbStore } from './outbox.js';
-import { newExam, uid, addQuestion, totalPoints, isQ, questionsOf, qNumber, addChapter, addFree, moveToGap, validGaps, sectionRange, removeItem, moveItem, equalSplit, isChoiceQuestion, caseFirstUse } from './exam.js';
+import { newExam, uid, addQuestion, totalPoints, isQ, questionsOf, qNumber, addChapter, addFree, moveToGap, validGaps, sectionRange, removeItem, moveItem, moveToQuestionNumber, equalSplit, isChoiceQuestion, caseFirstUse } from './exam.js';
 import { buildExamDocument, toBlob } from './docx-export.js';
 import { prepareImage } from './images.js';
 import { nudge, previewStyle, normOffsets } from './imgfit.js';
@@ -639,7 +639,7 @@ function itemHtml(it, i, first) {
   const isMC = isChoiceQuestion(it.snap.blocks), n = S.exam.items.length, sn = it.snap, dom = sn.domainId ? label('domains', sn.domainId) : '';
   return `${cid ? `<div class="card casebox"><h4>סיפור מקרה – מוצג פעם אחת לפני שאלה ${qNumber(S.exam, it.id)} <label style="float:inline-end"><input type="checkbox" data-casein="${esc(cid)}" checked> כלול</label></h4>${blocksHtml(S.exam.cases[cid].blocks)}</div>` : ''}
   <div class="card item cmp" data-id="${it.id}">
-    <div class="ih1"><span class="drag" draggable="true" data-dragh="${it.id}" title="גרירה לשינוי סדר" aria-hidden="true">${ic('grip', 18)}</span><span class="num">שאלה ${qNumber(S.exam, it.id)}</span>
+    <div class="ih1"><span class="drag" draggable="true" data-dragh="${it.id}" title="גרירה לשינוי סדר" aria-hidden="true">${ic('grip', 18)}</span><span class="num" data-numedit="${it.id}" tabindex="0" title="לחיצה כפולה (או Enter) לשינוי מספר השאלה, והשאלה תעבור למקום החדש">שאלה ${qNumber(S.exam, it.id)}</span>
       <span class="mvs">${ibtn(`data-mv="up:${it.id}" ${i === 0 ? 'disabled' : ''}`, 'up', 'הזזת השאלה למעלה')}${ibtn(`data-mv="down:${it.id}" ${i === n - 1 ? 'disabled' : ''}`, 'down', 'הזזת השאלה למטה')}${ibtn('data-top', 'top', 'חזרה לראש המבחן', 'totopbtn')}</span>
       <span class="ibadges"><span class="badge src">${esc(srcShort(sn))}</span>${dom ? `<span class="badge">${esc(dom)}</span>` : ''}${sn.rubric ? '<span class="badge ok">מחוון</span>' : ''}</span><span class="ihelp">${helpBtn('card')}</span></div>
     <div class="ih2">
@@ -835,6 +835,27 @@ $app.addEventListener('click', async e => {
     return importFiles(files);
   }
 });
+
+// שינוי מספר שאלה בלחיצה כפולה: השאלה עוברת למקום החדש וכל השאר נספרות מחדש
+function editQNumber(span) {
+  if (span.querySelector('input')) return;
+  const id = span.dataset.numedit, total = questionsOf(S.exam).length, cur = qNumber(S.exam, id);
+  span.innerHTML = `שאלה <input type="number" class="qnin" min="1" max="${total}" value="${cur}" aria-label="מספר השאלה החדש (1 עד ${total})" style="width:4.2em">`;
+  const inp = span.querySelector('input'); inp.focus(); inp.select();
+  let done = false;
+  const finish = commit => {
+    if (done) return; done = true;
+    if (commit && inp.value.trim() !== '') {
+      const n = moveToQuestionNumber(S.exam, id, inp.value);
+      if (n) { saveExamSoon(); expandFor(id); render(); flashItem(id); return; }
+    }
+    render();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } e.stopPropagation(); });
+  inp.addEventListener('blur', () => finish(true));
+}
+$app.addEventListener('dblclick', e => { const sp = e.target.closest?.('[data-numedit]'); if (sp) editQNumber(sp); });
+$app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-numedit]')) { e.preventDefault(); editQNumber(e.target); } });
 $app.addEventListener('change', async e => {
   const t = e.target; const d = t.dataset;
   if (await admin.change(t, d)) return;

@@ -115,6 +115,27 @@ export function moveItem(exam, id, delta) {
   exam.updatedAt = Date.now();
 }
 
+// העברת שאלה למספר שאלה חדש (1..מספר השאלות). פרקים וטקסט חופשי נשארים במקומם היחסי;
+// כל השאלות האחרות נספרות מחדש. מחזיר את המספר שנקבע בפועל, או null אם לא השתנה דבר.
+export function moveToQuestionNumber(exam, id, target) {
+  const cur = exam.items.find(x => x.id === id);
+  if (!cur || !isQ(cur)) return null;
+  const total = questionsOf(exam).length;
+  const from = qNumber(exam, id);
+  let n = Math.round(Number(target));
+  if (!Number.isFinite(n)) return null;
+  n = Math.max(1, Math.min(total, n));
+  if (n === from) return null;
+  exam.items = exam.items.filter(x => x.id !== id);
+  const rest = exam.items.filter(isQ);
+  const at = n < from
+    ? exam.items.indexOf(rest[n - 1])        // מעלה: לפני השאלה שתהיה אחריה
+    : exam.items.indexOf(rest[n - 2]) + 1;   // מטה: אחרי השאלה שתהיה לפניה
+  exam.items.splice(at, 0, cur);
+  exam.updatedAt = Date.now();
+  return n;
+}
+
 export function equalSplit(exam) {
   const qs = questionsOf(exam), n = qs.length;
   if (!n) return;

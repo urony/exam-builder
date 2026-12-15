@@ -16,6 +16,12 @@ try {
     const seen=new Set(); for(const q of pick){ if(seen.has(q.uid)) continue; seen.add(q.uid); document.querySelector('[data-add="'+CSS.escape(q.uid)+'"]')?.click(); await new Promise(r=>setTimeout(r,300)); } let k=0; for(const q of S.questions.filter(x=>x.kind==='bagrut')){ if(seen.size>=14) break; if(seen.has(q.uid)) continue; seen.add(q.uid); document.querySelector('[data-add="'+CSS.escape(q.uid)+'"]')?.click(); await new Promise(r=>setTimeout(r,300)); } return seen.size`);
   const n = await b.eval('document.querySelectorAll(".item").length'); ok(n >= 6, `מבחן נבנה (${n} שאלות)`);
   // ---- מבנה כרטיסייה ----
+  // ---- שינוי מספר שאלה בלחיצה כפולה ----
+  const mv = await b.run(`const A=__app, ids=()=>[...document.querySelectorAll('.item.cmp')].map(c=>c.dataset.id); const before=ids(); const last=before.length-1;
+    const sp=document.querySelectorAll('.item.cmp .num')[last]; sp.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); await new Promise(r=>setTimeout(r,80));
+    const inp=document.querySelector('.qnin'); if(!inp) return {err:'no input'}; inp.value='1'; inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); await new Promise(r=>setTimeout(r,200));
+    const after=ids(); const nums=[...document.querySelectorAll('.item.cmp .num')].map(x=>x.textContent.trim()); return {first:after[0]===before[last], same:after.length===before.length, nums:nums.slice(0,3)};`);
+  ok(mv && mv.first && mv.same, 'לחיצה כפולה על מספר שאלה מעבירה אותה למקום החדש ' + JSON.stringify(mv));
   const card = await b.eval(`(()=>{ const c=document.querySelector('.item.cmp'); return { h:c.getBoundingClientRect().height, snip:!!c.querySelector('.qsnip'), btnsImg:c.querySelectorAll('.addimg').length, pts:!!c.querySelector('input.n3'), up:c.querySelector('[data-mv^=up]').disabled, num:c.querySelector('.num').textContent }; })()`);
   ok(!card.snip, 'אין נוסח שאלה בכותרת'); ok(card.btnsImg === 1, 'כפתור "הוסף תמונה" אחד'); ok(card.up, 'חץ למעלה מבוטל בשאלה הראשונה');
   const lastDown = await b.eval(`[...document.querySelectorAll('.item.cmp')].pop().querySelector('[data-mv^=down]').disabled`); ok(lastDown, 'חץ למטה מבוטל באחרונה');

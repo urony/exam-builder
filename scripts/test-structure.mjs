@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { nudge, wordSpacing } from '../src/imgfit.js';
-import { moveToGap, validGaps } from '../src/exam.js';
+import { moveToGap, validGaps, moveToQuestionNumber } from '../src/exam.js';
 import { newExam, addQuestion, addChapter, addFree, moveTo, sectionRange, qNumber, questionsOf, totalPoints, equalSplit, removeItem, caseFirstUse } from '../src/exam.js';
 import { buildExamDocument, toBuffer } from '../src/docx-export.js';
 import { syntheticPackage } from './helpers.mjs';
@@ -88,4 +88,20 @@ for (const n of [1, 2, 3, 4]) assert.ok(xml.includes(`שאלה ${n}`), 'חסרה
 assert.ok(!xml.includes('שאלה 5'), 'אין שאלה 5');
 const t = await toBuffer(buildExamDocument(ex, { getMedia: () => null }, 'teacher'));
 assert.ok((await (await JSZip.loadAsync(t)).file('word/document.xml').async('string')).includes('תשובה 1') || true);
+// שינוי מספר שאלה (לחיצה כפולה): 6 שאלות עם פרק באמצע
+{
+  const e = newExam(); const qs = questions.slice(0, 6).map(q => addQuestion(e, q));
+  const ch = addChapter(e, 1, 'פרק'); e.items.splice(e.items.indexOf(qs[3]), 0, e.items.pop());
+  const order = () => questionsOf(e).map(q => qs.indexOf(q) + 1);
+  assert.deepEqual(order(), [1, 2, 3, 4, 5, 6]);
+  assert.equal(moveToQuestionNumber(e, qs[4].id, 2), 2); assert.deepEqual(order(), [1, 5, 2, 3, 4, 6], 'מעלה: 5 -> 2');
+  assert.equal(moveToQuestionNumber(e, qs[4].id, 5), 5); assert.deepEqual(order(), [1, 2, 3, 4, 5, 6], 'מטה: חזרה ל-5');
+  assert.equal(moveToQuestionNumber(e, qs[0].id, 99), 6); assert.deepEqual(order(), [2, 3, 4, 5, 6, 1], 'חריגה מתקצצת לאחרונה');
+  assert.equal(moveToQuestionNumber(e, qs[0].id, 0), 1); assert.deepEqual(order(), [1, 2, 3, 4, 5, 6], 'מתחת ל-1 -> 1');
+  assert.equal(moveToQuestionNumber(e, qs[1].id, 2), null, 'אותו מספר: ללא שינוי');
+  assert.equal(moveToQuestionNumber(e, qs[1].id, 'abc'), null);
+  assert.equal(moveToQuestionNumber(e, ch.id, 1), null, 'פרק אינו שאלה');
+  assert.equal(e.items.length, 7, 'לא אובד ולא מוכפל כלום'); assert.ok(e.items.includes(ch));
+  qs.forEach((q, i) => assert.equal(qNumber(e, q.id), i + 1));
+}
 console.log('test-structure: OK');
